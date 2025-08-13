@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Shared Grocery List</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        .group-id { font-family: monospace; }
+        .animate-pulse-fast { animation: pulse 1.5s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
+    </style>
+</head>
+<body class="bg-gray-50 text-gray-800">
+
+    <!-- Custom Confirmation Modal -->
+    <div id="customConfirmModal" class="fixed inset-0 bg-gray-800 bg-opacity-75 flex items-center justify-center z-50 hidden">
+        <div class="bg-white p-8 rounded-xl shadow-2xl text-center w-11/12 max-w-sm transform transition-all" id="customConfirmBox">
+            <h2 id="confirmTitle" class="text-xl font-bold mb-4 text-gray-800">Are you sure?</h2>
+            <p id="confirmMessage" class="text-gray-600 mb-6">Do you want to proceed with this action?</p>
+            <div class="flex justify-center gap-4">
+                <button id="confirmBtnYes" class="bg-red-600 text-white font-bold py-2 px-6 rounded-lg hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500 transition">Yes</button>
+                <button id="confirmBtnNo" class="bg-gray-300 text-gray-800 font-bold py-2 px-6 rounded-lg hover:bg-gray-400 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-gray-400 transition">No</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Login Modal -->
+    <div id="loginModal" class="fixed inset-0 bg-gray-800 bg-opacity-75 flex items-center justify-center z-50">
+        <div class="bg-white p-8 rounded-xl shadow-2xl text-center w-11/12 max-w-sm">
+            <h2 class="text-2xl font-bold mb-4 text-gray-800">Who are you?</h2>
+            <p class="text-gray-500 mb-6">Please select your name to continue.</p>
+            <select id="userSelector" class="w-full p-3 border border-gray-300 rounded-lg mb-6 focus:ring-2 focus:ring-indigo-500">
+                <option value="">-- Select Your Name --</option>
+                <option value="Manya">Manya</option>
+                <option value="Divya">Divya</option>
+                <option value="Surya">Surya</option>
+                <option value="Suresh">Suresh</option>
+            </select>
+            <button id="loginBtn" class="w-full bg-indigo-600 text-white font-bold py-3 px-4 rounded-lg hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 transition duration-300">
+                Start Shopping
+            </button>
+        </div>
+    </div>
+
+    <!-- Main App Container (initially hidden) -->
+    <div id="mainApp" class="container mx-auto p-4 md:p-8 max-w-4xl hidden">
+        
+        <header class="text-center mb-8">
+            <h1 class="text-4xl font-bold text-gray-800">Shared Grocery List</h1>
+            <p class="text-gray-500 mt-2">Milk order collaborative.</p>
+        </header>
+
+        <div class="bg-white p-4 rounded-xl shadow-sm mb-6 border border-gray-200">
+            <div class="flex flex-wrap justify-between items-center gap-4">
+                <div>
+                    <h2 class="text-sm font-semibold text-gray-500">Welcome</h2>
+                    <p id="userId" class="text-lg font-bold text-indigo-600">Loading...</p>
+                </div>
+                <div id="listStatus" class="text-right">
+                    <p class="text-sm font-semibold text-gray-500">List Status</p>
+                    <p id="statusText" class="font-bold text-lg">Initializing...</p>
+                </div>
+            </div>
+             <div class="mt-4 pt-4 border-t border-gray-200">
+                <h2 class="text-sm font-semibold text-gray-500">Share this Group ID with your friends:</h2>
+                <p id="appId" class="text-sm text-rose-600 group-id">Loading...</p>
+            </div>
+        </div>
+
+        <div id="addItemSection" class="mb-8 hidden">
+            <div class="bg-white p-6 rounded-xl shadow-sm border border-gray-200">
+                <h2 class="text-xl font-bold mb-4">Add to Next Week's List</h2>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <input type="text" id="itemName" placeholder="e.g., Big Milk, Sm Milk, Egg, Ice cream etc" class="col-span-1 md:col-span-2 w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition">
+                    <input type="number" id="itemQuantity" placeholder="Quantity" value="1" min="1" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition">
+                    <button id="addItemBtn" class="col-span-1 md:col-span-3 w-full bg-indigo-600 text-white font-bold py-3 px-4 rounded-lg hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 transition duration-300 ease-in-out">
+                        Add Item
+                    </button>
+                </div>
+            </div>
+        </div>
+        
+        <div id="lockedMessage" class="mb-8 text-center bg-yellow-100 border-l-4 border-yellow-500 text-yellow-700 p-4 rounded-lg hidden" role="alert">
+            <p class="font-bold">List is Locked</p>
+            <p>The list for this week is locked for ordering. A new list will be created on Wednesday.</p>
+        </div>
+
+        <div>
+            <h2 class="text-2xl font-bold mb-4">
+                Order Window (<span id="listDateRange"></span>) &nbsp; Delivery Date (<span id="deliveryDate"></span>)
+                </h2>
+            <div id="groceryList" class="bg-white rounded-xl shadow-sm border border-gray-200 divide-y divide-gray-200">
+                <p id="emptyListMessage" class="p-6 text-center text-gray-500">The list is empty. Add some items!</p>
+            </div>
+        </div>
+
+        <div class="mt-12">
+            <h2 class="text-2xl font-bold mb-4">Archived Orders</h2>
+            <div id="history" class="space-y-4">
+                <p class="text-gray-500">No archived orders yet.</p>
+            </div>
+        </div>
+
+    </div>
+
+    <script type="module">
+        // Firebase Imports
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, getDoc, setDoc, updateDoc, onSnapshot, collection, query, where, getDocs, serverTimestamp, writeBatch, runTransaction } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // --- CONFIGURATION ---
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : { apiKey: "YOUR_API_KEY", authDomain: "YOUR_AUTH_DOMAIN", projectId: "YOUR_PROJECT_ID" };
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-grocery-group';
+
+        // --- FIREBASE INITIALIZATION ---
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+        const auth = getAuth(app);
+
+        // --- GLOBAL STATE ---
+        let userId = null;
+        let currentListId = null;
+        let listUnsubscribe = null;
+        let authStateListenerUnsubscribe = null;
+
+        // --- UI ELEMENTS ---
+        const loginModalEl = document.getElementById('loginModal');
+        const mainAppEl = document.getElementById('mainApp');
+        const userSelectorEl = document.getElementById('userSelector');
+        const loginBtn = document.getElementById('loginBtn');
+        const userIdEl = document.getElementById('userId');
+        const appIdEl = document.getElementById('appId');
+        const statusTextEl = document.getElementById('statusText');
+        const addItemSectionEl = document.getElementById('addItemSection');
+        const lockedMessageEl = document.getElementById('lockedMessage');
+        const groceryListEl = document.getElementById('groceryList');
+        const emptyListMessageEl = document.getElementById('emptyListMessage');
+        const historyEl = document.getElementById('history');
+        const listDateRangeEl = document.getElementById('listDateRange');
+        const deliveryDateE1 = document.getElementById('deliveryDate');
+        const itemNameInput = document.getElementById('itemName');
+        const itemQuantityInput = document.getElementById('itemQuantity');
+        const addItemBtn = document.getElementById('addItemBtn');
+        const customConfirmModal = document.getElementById('customConfirmModal');
+        const confirmMessageEl = document.getElementById('confirmMessage');
+        const confirmBtnYes = document.getElementById('confirmBtnYes');
+        const confirmBtnNo = document.getElementById('confirmBtnNo');
+
+        // --- CUSTOM MODAL ---
+        function showConfirmation(message) {
+            return new Promise((resolve) => {
+                confirmMessageEl.textContent = message;
+                customConfirmModal.classList.remove('hidden');
+                const yesHandler = () => { cleanup(); resolve(true); };
+                const noHandler = () => { cleanup(); resolve(false); };
+                const cleanup = () => {
+                    customConfirmModal.classList.add('hidden');
+                    confirmBtnYes.removeEventListener('click', yesHandler);
+                    confirmBtnNo.removeEventListener('click', noHandler);
+                };
+                confirmBtnYes.addEventListener('click', yesHandler);
+                confirmBtnNo.addEventListener('click', noHandler);
+            });
+        }
+        
+        // --- APP INITIALIZATION (ROBUST FLOW) ---
+        document.addEventListener('DOMContentLoaded', () => {
+            const savedUser = sessionStorage.getItem('groceryUser');
+            if (savedUser) {
+                startApp(savedUser);
+            } else {
+                loginModalEl.classList.remove('hidden');
+            }
+            loginBtn.addEventListener('click', () => {
+                const selectedUser = userSelectorEl.value;
+                if (selectedUser) {
+                    sessionStorage.setItem('groceryUser', selectedUser);
+                    startApp(selectedUser);
+                } else {
+                    showConfirmation("Please select your name to continue.").then(() => {});
+                }
+            });
+        });
+
+        function startApp(selectedUser) {
+            userId = selectedUser;
+            loginModalEl.classList.add('hidden');
+            mainAppEl.classList.remove('hidden');
+            userIdEl.textContent = `${userId}`;
+            appIdEl.textContent = appId;
+
+            if (authStateListenerUnsubscribe) authStateListenerUnsubscribe(); // Detach old listener
+
+            authStateListenerUnsubscribe = onAuthStateChanged(auth, async (user) => {
+                if (user) {
+                    try {
+                        await manageListCycle();
+                        await fetchHistory();
+                    } catch (error) {
+                        console.error("Data loading failed:", error);
+                        statusTextEl.textContent = "Data Load Error";
+                    }
+                }
+            });
+
+            if (!auth.currentUser) {
+                signIn();
+            }
+        }
+
+        async function signIn() {
+            try {
+                const token = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+                if (token) await signInWithCustomToken(auth, token);
+                else await signInAnonymously(auth);
+            } catch (error) {
+                console.error("Sign-in failed:", error);
+                statusTextEl.textContent = "Auth Error";
+            }
+        }
+
+        // --- DATE & LIST CYCLE LOGIC ---
+        function getWeekInfo() {
+            const now = new Date();
+            const today = new Date(now);
+            today.setHours(0, 0, 0, 0);
+            let listStartDate = new Date(today);
+            const daysSinceWednesday = (today.getDay() + 4) % 7;
+            listStartDate.setDate(today.getDate() - daysSinceWednesday);
+            let listLockDate = new Date(listStartDate);
+            listLockDate.setDate(listStartDate.getDate() + 4);
+            listLockDate.setHours(15, 59, 0, 0); 
+            const isLocked = now >= listLockDate;
+            const listId = `list-${listStartDate.getFullYear()}-${listStartDate.getMonth() + 1}-${listStartDate.getDate()}`;
+            return { listId, listStartDate, listLockDate, isLocked };
+        }
+
+        async function manageListCycle() {
+            const { listId, listStartDate, listLockDate, isLocked } = getWeekInfo();
+            currentListId = listId;
+            const listRef = doc(db, `artifacts/${appId}/public/data/grocery-lists`, listId);
+            await archiveOldLists(listId);
+            const listDoc = await getDoc(listRef);
+            if (!listDoc.exists()) {
+                await setDoc(listRef, {
+                    createdAt: serverTimestamp(),
+                    startDate: listStartDate,
+                    lockDate: listLockDate,
+                    status: 'active',
+                    items: {}
+                });
+            }
+            updateStatusUI(isLocked, listStartDate, listLockDate);
+            listenToList(listId);
+        }
+
+        async function archiveOldLists(activeListId) {
+            const listsRef = collection(db, `artifacts/${appId}/public/data/grocery-lists`);
+            const q = query(listsRef, where("status", "==", "active"));
+            const querySnapshot = await getDocs(q);
+            const batch = writeBatch(db);
+            querySnapshot.forEach(doc => {
+                if (doc.id !== activeListId) {
+                    batch.update(doc.ref, { status: "archived" });
+                }
+            });
+            await batch.commit();
+        }
+
+        function updateStatusUI(isLocked, startDate, lockDate) {
+            const options = { month: 'short', day: 'numeric' };
+            const startStr = startDate.toLocaleDateString(undefined, options);
+            let endDate = new Date(lockDate.getTime() - 1);
+            const endStr = endDate.toLocaleDateString(undefined, options);
+
+            let deliveryDate = new Date(endDate);
+            deliveryDate.setDate(deliveryDate.getDate() + 2);
+            const deliveryDateStr = deliveryDate.toLocaleDateString(undefined, options);
+            
+            listDateRangeEl.textContent = `${startStr} - ${endStr}`;
+            deliveryDateE1.textContent =  `${deliveryDateStr}`
+            if (isLocked) {
+                statusTextEl.textContent = 'Locked';
+                statusTextEl.className = 'font-bold text-lg text-red-600';
+                addItemSectionEl.classList.add('hidden');
+                lockedMessageEl.classList.remove('hidden');
+            } else {
+                statusTextEl.textContent = 'Open';
+                statusTextEl.className = 'font-bold text-lg text-green-600';
+                addItemSectionEl.classList.remove('hidden');
+                lockedMessageEl.classList.add('hidden');
+            }
+        }
+
+        // --- REAL-TIME LIST MANAGEMENT ---
+        function listenToList(listId) {
+            if (listUnsubscribe) listUnsubscribe();
+            const listRef = doc(db, `artifacts/${appId}/public/data/grocery-lists`, listId);
+            listUnsubscribe = onSnapshot(listRef, (doc) => {
+                renderList(doc.exists() ? doc.data().items : {});
+            }, (error) => {
+                console.error("Error listening to list:", error);
+            });
+        }
+
+        function renderList(items) {
+            groceryListEl.innerHTML = '';
+            const sortedItems = Object.keys(items).sort();
+            if (sortedItems.length === 0) {
+                groceryListEl.appendChild(emptyListMessageEl);
+                return;
+            }
+            emptyListMessageEl.remove();
+            sortedItems.forEach(itemName => {
+                const itemData = items[itemName];
+                const itemDiv = document.createElement('div');
+                itemDiv.className = 'p-4 flex justify-between items-start';
+                let requestersHTML = '<div class="text-xs text-gray-500 mt-1 flex flex-wrap gap-1">';
+                let totalQuantity = 0;
+                Object.keys(itemData).forEach(uid => {
+                    totalQuantity += itemData[uid];
+                    requestersHTML += `<span class="inline-block bg-gray-200 rounded-full px-2 py-0.5"> ${uid}: ${itemData[uid]}</span>`;
+                });
+                requestersHTML += '</div>';
+                itemDiv.innerHTML = `
+                    <div>
+                        <p class="font-semibold text-lg">${itemName}</p>
+                        ${requestersHTML}
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span class="font-bold text-xl text-indigo-600">${totalQuantity}</span>
+                        <button data-item-name="${itemName}" class="remove-btn text-red-500 hover:text-red-700 p-2 rounded-full hover:bg-red-100 transition">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M9 2a1 1 0 00-.894.553L7.382 4H4a1 1 0 000 2v10a2 2 0 002 2h8a2 2 0 002-2V6a1 1 0 100-2h-3.382l-.724-1.447A1 1 0 0011 2H9zM7 8a1 1 0 012 0v6a1 1 0 11-2 0V8zm4 0a1 1 0 012 0v6a1 1 0 11-2 0V8z" clip-rule="evenodd" /></svg>
+                        </button>
+                    </div>
+                `;
+                groceryListEl.appendChild(itemDiv);
+            });
+            document.querySelectorAll('.remove-btn').forEach(button => button.addEventListener('click', handleRemoveItem));
+        }
+
+        async function handleAddItem() {
+            const itemName = itemNameInput.value.trim();
+            const quantity = parseInt(itemQuantityInput.value, 10);
+            if (!itemName || isNaN(quantity) || quantity < 1) {
+                showConfirmation("Please enter a valid item name and quantity.").then(() => {});
+                return;
+            }
+            if (getWeekInfo().isLocked) {
+                showConfirmation("The list is locked for the week!").then(() => {});
+                return;
+            }
+            const listRef = doc(db, `artifacts/${appId}/public/data/grocery-lists`, currentListId);
+            const itemField = `items.${itemName}.${userId}`;
+            try {
+                await updateDoc(listRef, { [itemField]: quantity });
+                itemNameInput.value = '';
+                itemQuantityInput.value = '1';
+                itemNameInput.focus();
+            } catch (error) {
+                console.error("Error adding item: ", error);
+            }
+        }
+
+        async function handleRemoveItem(event) {
+            const itemName = event.currentTarget.dataset.itemName;
+            if (getWeekInfo().isLocked) {
+                showConfirmation("The list is locked for the week!").then(() => {});
+                return;
+            }
+            if (await showConfirmation(`Are you sure you want to remove your request for "${itemName}"?`)) {
+                const listRef = doc(db, `artifacts/${appId}/public/data/grocery-lists`, currentListId);
+                try {
+                    await runTransaction(db, async (transaction) => {
+                        const listDoc = await transaction.get(listRef);
+                        if (!listDoc.exists()) throw "Document does not exist!";
+                        const items = listDoc.data().items;
+                        if (items[itemName] && items[itemName][userId]) {
+                            delete items[itemName][userId];
+                            if (Object.keys(items[itemName]).length === 0) delete items[itemName];
+                            transaction.update(listRef, { items: items });
+                        }
+                    });
+                } catch (error) {
+                    console.error("Error removing item: ", error);
+                }
+            }
+        }
+
+        // --- HISTORY ---
+        async function fetchHistory() {
+            const listsRef = collection(db, `artifacts/${appId}/public/data/grocery-lists`);
+            const q = query(listsRef, where("status", "==", "archived"));
+            const querySnapshot = await getDocs(q);
+            const archivedLists = [];
+            querySnapshot.forEach((doc) => archivedLists.push({ id: doc.id, ...doc.data() }));
+            archivedLists.sort((a, b) => b.startDate.toDate() - a.startDate.toDate());
+            renderHistory(archivedLists);
+        }
+
+        function renderHistory(lists) {
+            historyEl.innerHTML = '';
+            if (lists.length === 0) {
+                historyEl.innerHTML = '<p class="text-gray-500">No archived orders yet.</p>';
+                return;
+            }
+            lists.forEach(list => {
+                const dateString = list.startDate.toDate().toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
+                let itemsHTML = '<ul class="list-disc list-inside mt-2 text-sm text-gray-600">';
+                const itemNames = Object.keys(list.items);
+                if (itemNames.length === 0) {
+                    itemsHTML = '<p class="mt-2 text-sm text-gray-500">No items were in this list.</p>';
+                } else {
+                    itemNames.forEach(itemName => {
+                        let totalQuantity = Object.values(list.items[itemName]).reduce((sum, qty) => sum + qty, 0);
+                        itemsHTML += `<li>${itemName} (x${totalQuantity})</li>`;
+                    });
+                    itemsHTML += '</ul>';
+                }
+                const historyItem = document.createElement('div');
+                historyItem.className = 'bg-white p-4 rounded-lg border border-gray-200';
+                historyItem.innerHTML = `<h3 class="font-bold">List from ${dateString}</h3>${itemsHTML}`;
+                historyEl.appendChild(historyItem);
+            });
+        }
+
+        // --- EVENT LISTENERS ---
+        addItemBtn.addEventListener('click', handleAddItem);
+        itemNameInput.addEventListener('keypress', (e) => { if (e.key === 'Enter') handleAddItem(); });
+        itemQuantityInput.addEventListener('keypress', (e) => { if (e.key === 'Enter') handleAddItem(); });
+
+    </script>
+</body>
+</html>
